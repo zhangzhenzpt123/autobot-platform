@@ -1,0 +1,25 @@
+spring:
+  main:
+    web-application-type: reactive
+  mongodb:
+    uri: mongodb://localhost:27017/grokbot-test
+  data:
+    redis:
+      host: localhost
+      port: 6379
+grokbot:
+  persistence:
+    mode: memory
+  coordination:
+    mode: memory
+  agent:
+    framework: deterministic
+  llm:
+    provider: deterministic
+  sandbox:
+    root: ${java.io.tmpdir}/grokbot-test-sandbox
+  artifact:
+    storage: local
+    local-root: ${java.io.tmpdir}/grokbot-test-artifacts
+  browser:
+    provider: http

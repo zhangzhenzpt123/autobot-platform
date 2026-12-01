@@ -1,0 +1,16 @@
+target/
+.idea/
+*.iml
+.DS_Store
+*.log
+.env
+data/
+skills/
+sandbox/
+artifacts/
+skills-local/
+
+# Build output / release artifacts
+dist/
+__pycache__/
+*.pyc

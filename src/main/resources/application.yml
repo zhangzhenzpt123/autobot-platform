@@ -1,0 +1,181 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: autobot-platform
+  mongodb:
+    uri: mongodb://localhost:27017/autobot
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 2s
+  main:
+    web-application-type: reactive
+  codec:
+    max-in-memory-size: 110MB
+  webflux:
+    multipart:
+      max-in-memory-size: 110MB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  tracing:
+    sampling:
+      probability: 0.0
+
+grokbot:
+  tool:
+    custom:
+      install-file: ./data/custom-tools.json
+    mcp:
+      enabled: false            # 配置文件声明的 MCP 服务器总开关
+      user-install-enabled: true # 允许控制台/API 安装第三方 MCP
+      allow-stdio-install: false # stdio 会启动本地进程，默认关闭（需显式开启）
+      install-file: ./data/mcp-servers.json
+    http:
+      timeout: 20s
+      max-response-chars: 40000
+      allowed-hosts:
+        - "api.deepseek.com"
+        - "news.ycombinator.com"
+        - "api.duckduckgo.com"
+        - "aihot.news"
+        - "*.aihot.news"
+        - "techcrunch.com"
+        - "*.techcrunch.com"
+        - "reuters.com"
+        - "*.reuters.com"
+        - "theverge.com"
+        - "*.theverge.com"
+        - "arstechnica.com"
+        - "*.arstechnica.com"
+        - "venturebeat.com"
+        - "*.venturebeat.com"
+        - "wired.com"
+        - "*.wired.com"
+        - "openai.com"
+        - "*.openai.com"
+        - "anthropic.com"
+        - "*.anthropic.com"
+        - "deepmind.google"
+        - "*.deepmind.google"
+        - "blog.google"
+        - "*.blog.google"
+        - "microsoft.com"
+        - "*.microsoft.com"
+        - "meta.com"
+        - "*.meta.com"
+        - "huggingface.co"
+        - "*.huggingface.co"
+        - "arxiv.org"
+        - "*.arxiv.org"
+        - "jiqizhixin.com"
+        - "*.jiqizhixin.com"
+        - "qbitai.com"
+        - "*.qbitai.com"
+        - "36kr.com"
+        - "*.36kr.com"
+        - "news.google.com"
+  persistence:
+    mode: memory          # memory | mongo
+  coordination:
+    mode: memory          # memory | redis
+  agent:
+    framework: agentscope # agentscope | spring-ai | deterministic
+    max-concurrent-runs: 8
+    run-timeout: 10m
+  llm:
+    # DeepSeek is the default provider (OpenAI compatible). If no key is present the platform
+    # automatically falls back to the deterministic offline model.
+    provider: ${GROKBOT_LLM_PROVIDER:deepseek} # deepseek | spring-ai | deterministic
+    api-key: ${GROKBOT_LLM_API_KEY:${DEEPSEEK_API_KEY:}}
+    base-url: ${GROKBOT_LLM_BASE_URL:https://api.deepseek.com}
+    model: ${GROKBOT_LLM_MODEL:deepseek-flash}
+    temperature: 0.2
+    max-tokens: 64000
+    reasoning-effort: ${GROKBOT_LLM_REASONING_EFFORT:high}   # minimal | low | medium | high | max
+  sandbox:
+    root: ${java.io.tmpdir}/grokbot-sandbox
+    command-timeout: 60s
+  artifact:
+    storage: local          # local | s3
+    local-root: ${java.io.tmpdir}/grokbot-artifacts
+    public-base-url: ${GROKBOT_ARTIFACT_PUBLIC_BASE_URL:http://localhost:8080}
+    s3-public-base-url: ${GROKBOT_ARTIFACT_S3_PUBLIC_BASE_URL:}
+    share-mode: ${GROKBOT_ARTIFACT_SHARE_MODE:local}   # local | s3
+  browser:
+    provider: http          # http | playwright
+  routine:
+    enabled: true
+    poll-interval: 5s
+    webhook-secret: ${GROKBOT_ROUTINE_WEBHOOK_SECRET:}
+  context:
+    enabled: true
+    # Token budget of everything except the current user request (the request is never compressed).
+    max-tokens: 8000
+    recent-messages: 24
+    recent-message-max-chars: 1600
+    summary-refresh-every-messages: 8
+    summary-window-messages: 40
+    summary-max-chars: 2400
+    pinned-facts-max: 12
+    artifact-max-items: 3
+    attachment-max-items: 8
+    memory-limit: 12
+    # Section shares must stay close to 1.0; unused budget is reclaimed by lower priority sections.
+    summary-share: 0.16
+    recent-share: 0.28
+    artifact-share: 0.24
+    attachment-share: 0.14
+    memory-share: 0.14
+    source-share: 0.04
+  memory:
+    embedding:
+      # auto -> Spring AI multilingual embedding when a bean is configured, hashing otherwise.
+      provider: auto
+    ranking:
+      lexical-scan: 200
+      mmr-enabled: true
+      mmr-lambda: 0.75
+      dedupe-threshold: 0.85
+    merge:
+      enabled: true
+      threshold: 0.9
+      scan: 200
+    recall:
+      # Keep episodic outcomes/artifact refs conversation-local by default; semantic facts and
+      # preferences still recall across conversations.
+      cross-conversation-episodes: false
+      cross-conversation-artifacts: false
+    extraction:
+      # A PROCESSING job older than this is considered abandoned and is requeued.
+      stale-processing-timeout: 10m
+    working:
+      # auto -> document store when grokbot.persistence.mode=mongo, otherwise in-memory.
+      provider: auto
+      max-items: 50
+      ttl: 12h
+      prune-interval-ms: 600000
+  deliverable:
+    repair:
+      enabled: true          # 校验失败 / 质量阻断时自动请求模型修复
+      max-attempts: 2        # 单次生成最多修复轮数
+      polish-enabled: true   # 结构有效但质量分低于阈值时做一次润色
+      polish-threshold: 70
+      max-source-chars: 12000
+      timeout: 90s
+  approval:
+    auto-review: true
+    ttl: 30m
+  skills:
+    install-dir: ./skills
+    locations:
+      - classpath:skills
+      - file:./skills
+  security:
+    api-token: ${GROKBOT_API_TOKEN:}
+    default-user-id: demo-user

@@ -1,0 +1,54 @@
+version: "3.9"
+
+# Phase 1 (default): memory persistence + in-process coordination, single pod.
+# Phase 2: set grokbot.persistence.mode=mongo, grokbot.coordination.mode=redis.
+services:
+  mongodb:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  grokbot:
+    build: .
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      GROKBOT_PERSISTENCE_MODE: mongo
+      GROKBOT_COORDINATION_MODE: redis
+      SPRING_MONGODB_URI: mongodb://mongodb:27017/grokbot
+      SPRING_DATA_REDIS_HOST: redis
+      GROKBOT_LLM_PROVIDER: ${GROKBOT_LLM_PROVIDER:-deepseek}
+      GROKBOT_LLM_API_KEY: ${GROKBOT_LLM_API_KEY:-}
+      GROKBOT_LLM_BASE_URL: ${GROKBOT_LLM_BASE_URL:-https://api.deepseek.com}
+      GROKBOT_LLM_MODEL: ${GROKBOT_LLM_MODEL:-deepseek-chat}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      GROKBOT_AGENT_FRAMEWORK: agentscope
+    ports:
+      - "8080:8080"
+
+volumes:
+  mongo-data:
+  redis-data:
